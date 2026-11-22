@@ -1,39 +1,70 @@
--- Helper function to remove background colors from core UI elements
+-- Helper function to remove background colors while preserving foreground/styles
 local function set_transparent()
 	local groups = {
-		"Normal", -- Main editor background
-		"NormalNC", -- Inactive/unfocused window background
-		"NormalFloat", -- Floating windows (e.g., LSP hover, popups)
-		"FloatBorder", -- Borders around floating windows
-		"SignColumn", -- Gutter column (git signs, diagnostics, line markers)
-		"StatusLine", -- Active statusline at the bottom
-		"StatusLineNC", -- Inactive statusline
-		"EndOfBuffer", -- Empty lines (`~`) below the end of a file
-		"MsgArea", -- Command-line and message area at the bottom
+		"Normal",
+		"NormalNC",
+		"NormalFloat",
+		"FloatBorder",
+		"SignColumn",
+		"StatusLine",
+		"StatusLineNC",
+		"EndOfBuffer",
+		"MsgArea",
 	}
 
-	-- Loop through each highlight group and set its background to transparent ("none")
 	for _, group in ipairs(groups) do
-		vim.api.nvim_set_hl(0, group, { bg = "none" })
+		-- Fetch existing highlight attributes so we don't wipe fg colors
+		local hl = vim.api.nvim_get_hl(0, { name = group, link = false })
+		hl.bg = nil
+		hl.ctermbg = nil
+		vim.api.nvim_set_hl(0, group, hl)
 	end
 end
 
--- Automatically re-apply transparency whenever a Catppuccin colorscheme is loaded
--- (e.g., if you manually run :colorscheme catppuccin-mocha or catppuccin-latte later)
+-- Custom highlights specifically for Matugen (Base16)
+local function apply_matugen_highlights()
+	local base16_ok, base16 = pcall(require, "base16-colorscheme")
+	if not base16_ok or not base16.colors then
+		return
+	end
+
+	local c = base16.colors
+	local hi = function(group, opts)
+		vim.api.nvim_set_hl(0, group, opts)
+	end
+
+	set_transparent()
+	hi("Normal", { fg = c.base05, bg = "NONE" })
+	hi("NormalNC", { fg = c.base05, bg = "NONE" })
+	hi("Comment", { fg = c.base03, italic = true })
+	hi("CursorLine", { bg = c.base01 })
+end
+
+-- Create an augroup to prevent duplicate autocmds if the config is reloaded
+local theme_augroup = vim.api.nvim_create_augroup("CustomThemeHighlights", { clear = true })
+
 vim.api.nvim_create_autocmd("ColorScheme", {
+	group = theme_augroup,
 	pattern = "catppuccin*",
 	callback = set_transparent,
 })
 
--- Safely check if the "matugen" module exists without crashing if it is missing
 local ok, matugen = pcall(require, "matugen")
 
 if ok then
-	-- If matugen is installed (e.g., on Linux), initialize it with its own colors
+	vim.api.nvim_create_autocmd("ColorScheme", {
+		group = theme_augroup,
+		pattern = "*",
+		callback = function()
+			if not (vim.g.colors_name and vim.g.colors_name:match("^catppuccin")) then
+				apply_matugen_highlights()
+			end
+		end,
+	})
+
 	matugen.setup()
+	apply_matugen_highlights()
 else
-	-- Fallback when matugen is unavailable (e.g., on Windows):
-	-- Load the built-in Catppuccin theme and make its background transparent
 	vim.cmd.colorscheme("catppuccin")
 	set_transparent()
 end
