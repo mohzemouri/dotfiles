@@ -1,0 +1,27 @@
+# Core tools
+base-devel
+git
+stow
+neovim
+zsh
+starship
+tmux
+fd
+ripgrep
+lazygit
+fzf
+btop
+tree-sitter-cli
+rustup
+quickshell
+
+# Desktop & Terminal
+hyprland
+kitty
+thunar
+grim
+polkit-kde-agent
+qt5-wayland
+qt6-wayland
+slurp
+xdg-desktop-portal-hyprland
